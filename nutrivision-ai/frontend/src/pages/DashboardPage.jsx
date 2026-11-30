@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, ArrowRight, Sparkles, Utensils, ChevronRight, Smartphone, Apple, PlayCircle, BarChart3, MessageSquare } from 'lucide-react';
+import { Camera, ArrowRight, Sparkles, Utensils, ChevronRight, Smartphone, Apple, PlayCircle, BarChart3, MessageSquare, HeartPulse } from 'lucide-react';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import DayDetailModal from '../components/DayDetailModal';
@@ -21,6 +21,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   // Aviso: comentario nuevo de su nutricionista (desaparece al abrir esa comida).
   const [commentNotice, setCommentNotice] = useState(null);
+  // Aviso de derivación profesional (reglas de seguridad del servidor).
+  const [safetyNotice, setSafetyNotice] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -38,6 +40,9 @@ export default function DashboardPage() {
         // El aviso de comentarios es aparte: si falla, el panel igual carga.
         apiClient.get('/meals/comments/unseen')
           .then(({ data }) => setCommentNotice(data.count ? data : null))
+          .catch(() => {});
+        apiClient.get('/users/me/safety')
+          .then(({ data }) => setSafetyNotice(data.notice || null))
           .catch(() => {});
 
         setSummary(summaryRes.data);
@@ -83,6 +88,17 @@ export default function DashboardPage() {
       </div>
 
       {error && <Message>{error}</Message>}
+
+      {safetyNotice ? (
+        <section className="card dashboard__safety" role="alert">
+          <span className="icon-tile icon-tile--danger"><HeartPulse size={18} /></span>
+          <span className="dashboard__comment-body">
+            <strong>{safetyNotice.title}</strong>
+            <span>{safetyNotice.text}</span>
+            <span>Hablalo con tu nutricionista o buscá uno desde la app NutriVision.</span>
+          </span>
+        </section>
+      ) : null}
 
       {commentNotice?.latest ? (
         <Link to={`/meals/${commentNotice.latest.mealId}`} className="card dashboard__comment">
@@ -270,6 +286,7 @@ export default function DashboardPage() {
         }
         .dashboard__comment-body { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
         .dashboard__comment-body span { font-size: 0.85rem; color: var(--color-ink-soft); }
+        .dashboard__safety { display: flex; align-items: center; gap: 14px; background: var(--color-danger-soft, #FDECEC); padding: 14px 18px; flex-wrap: wrap; }
         .dashboard__comment-cta { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--color-primary); font-size: 0.9rem; }
 
         .dashboard__top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
