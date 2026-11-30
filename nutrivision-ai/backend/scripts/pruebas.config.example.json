@@ -1,0 +1,9 @@
+{
+  "apiUrl": "https://nutrivision-ia.onrender.com/api",
+  "firebaseApiKey": "PEGAR_ACA_LA_API_KEY_WEB_DE_FIREBASE (la misma que VITE_FIREBASE_API_KEY del frontend)",
+  "usuarioGratis": {
+    "email": "cuenta-de-prueba@ejemplo.com",
+    "password": "CONTRASEÑA_DE_LA_CUENTA_DE_PRUEBA"
+  },
+  "carpetaResultados": "resultados-pruebas"
+}
