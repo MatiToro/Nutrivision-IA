@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const { calculateDailyGoals } = require('../services/nutrition.service');
 const { ageFromBirthDate } = require('../utils/age');
 const { diffGoals } = require('../services/goals.service');
+const { checkPatientCalorieGoal, safetyNotice } = require('../services/safety.service');
 
 // GET /api/users/me
 async function getProfile(req, res) {
@@ -56,6 +57,11 @@ async function updateProfile(req, res) {
   // El sexo no se edita desde el perfil (se define al registrarse). La edad
   // tampoco si el usuario cargó su fecha de nacimiento, se calcula sola.
   const age = req.user.birthDate ? undefined : req.body.age;
+
+  // Piso calórico: el paciente no puede cargarse una meta menor al mínimo
+  // recomendado (solo su nutricionista puede indicarla).
+  const floorError = checkPatientCalorieGoal(req.user, dailyCalorieGoal);
+  if (floorError) return res.status(422).json(floorError);
 
   const goalChanged = goal !== undefined && goal !== req.user.goal;
 
@@ -113,6 +119,12 @@ async function updateProfile(req, res) {
   }
 
   res.json({ user });
+}
+
+// GET /api/users/me/safety
+// Aviso de derivación profesional para Inicio (null si no corresponde).
+async function getSafetyNotice(req, res) {
+  res.json({ notice: await safetyNotice(req.user) });
 }
 
 // PATCH /api/users/me/photo  (multipart/form-data, campo "photo")
@@ -188,5 +200,5 @@ async function changeRole(req, res) {
 }
 
 module.exports = {
-  getProfile, completeOnboarding, updateProfile, uploadPhoto, markGoalsNoticeSeen, logGoalChanges, changeRole,
+  getProfile, completeOnboarding, updateProfile, uploadPhoto, markGoalsNoticeSeen, logGoalChanges, changeRole, getSafetyNotice,
 };
