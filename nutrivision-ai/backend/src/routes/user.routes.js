@@ -39,6 +39,8 @@ const onboardingValidation = [
 ];
 
 router.get('/me', userController.getProfile);
+// Aviso de derivación profesional (bajo peso con objetivo de bajar, o ingesta muy baja varios días).
+router.get('/me/safety', userController.getSafetyNotice);
 router.put('/me/onboarding', onboardingValidation, handleValidation, userController.completeOnboarding);
 router.patch('/me', [
   body('weightKg').optional().isFloat({ min: 20, max: 400 }),
