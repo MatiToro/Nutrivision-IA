@@ -1,6 +1,9 @@
 // Cálculo de metas diarias a partir de los datos biométricos del Formulario de Objetivos,
 // usando la fórmula estándar para estimar el gasto calórico.
 
+// Piso calórico (ver services/safety.service.js): 1.200 kcal mujeres / 1.500 hombres.
+const CALORIE_FLOOR = { FEMALE: 1200, MALE: 1500 };
+
 const ACTIVITY_FACTORS = {
   SEDENTARY: 1.2,
   LIGHT: 1.375,
@@ -37,7 +40,11 @@ function calculateDailyGoals({ weightKg, heightCm, age, sex, activityLevel, goal
   const maintenanceCalories = bmi * activityFactor;
 
   const adjustment = GOAL_ADJUSTMENT[goal] ?? 0;
-  const dailyCalorieGoal = Math.round(maintenanceCalories * (1 + adjustment));
+  // La meta nunca queda por debajo del piso calórico recomendado.
+  const dailyCalorieGoal = Math.max(
+    Math.round(maintenanceCalories * (1 + adjustment)),
+    CALORIE_FLOOR[sex] || CALORIE_FLOOR.FEMALE,
+  );
 
   // Distribución de macros: proteína prioritaria (objetivo de composición
   // corporal), resto repartido entre carbohidratos y grasas.

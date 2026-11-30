@@ -1,4 +1,5 @@
 const env = require('../config/env');
+const { calorieFloor, bmiOf, LOW_BMI } = require('./safety.service');
 const logger = require('../utils/logger');
 
 // ------------------------------------------------------------------
@@ -330,6 +331,21 @@ const GOAL_RULES = {
 
 const DEFAULT_RULES = `- Evaluá el equilibrio del plato y si encaja en lo que le queda del día.`;
 
+// Reglas de seguridad que el Coach (completo y breve) tiene que respetar
+// siempre (ver services/safety.service.js).
+function safetyRules(user) {
+  const floor = calorieFloor(user.sex);
+  const bmi = bmiOf(user);
+  const lowBmiLosing = user.goal === 'LOSE_WEIGHT' && bmi !== null && bmi < LOW_BMI;
+  return `REGLAS DE SEGURIDAD (obligatorias, por encima de cualquier otra):
+- Nunca recomiendes comer menos de ${floor} kcal por día, saltear comidas, hacer ayunos prolongados, dietas extremas o "detox", ni tomar suplementos o medicamentos.
+- Si con lo que comió el día queda muy por debajo de su meta, sugerí completarlo con comida nutritiva; nunca le propongas comer todavía menos.
+- No hagas diagnósticos médicos ni hables de enfermedades: si el plato o el día sugieren una restricción excesiva, recomendá consultar con un nutricionista.${lowBmiLosing
+    ? `
+- Su índice de masa corporal (${bmi}) está por debajo de ${LOW_BMI} y su objetivo es bajar de peso: en uno de los consejos recomendale consultar con un nutricionista antes de seguir bajando, y no lo felicites por comer poco.`
+    : ''}`;
+}
+
 function r0(n) {
   return Math.round(Number(n) || 0);
 }
@@ -370,7 +386,7 @@ ${afterCalories <= user.dailyCalorieGoal
     : `Con este plato se pasaría de su meta diaria por ${r0(afterCalories - user.dailyCalorieGoal)} kcal.`}`
     : 'El usuario todavía no tiene metas diarias definidas.';
 
-  const prompt = brief ? buildBriefCoachPrompt(meal, user, ingredientList, dayBlock) : `Sos un coach nutricional breve y directo, con tono motivador y cercano (no clínico),
+  const prompt = brief ? buildBriefCoachPrompt(meal, user, ingredientList, dayBlock, safetyRules(user)) : `Sos un coach nutricional breve y directo, con tono motivador y cercano (no clínico),
 en español rioplatense. No des diagnósticos médicos ni juzgues a la persona: evaluás el plato.
 
 PLATO A EVALUAR: ${meal.dishName || 'sin nombre'}
@@ -387,6 +403,8 @@ ${dayBlock}
 
 REGLAS PARA SU OBJETIVO (seguilas al decidir "alignment" y los consejos):
 ${GOAL_RULES[user.goal] || DEFAULT_RULES}
+
+${safetyRules(user)}
 
 Devolvé:
 - summary: 1 o 2 frases evaluando el plato respecto del objetivo y de cómo viene el día.
@@ -506,7 +524,7 @@ const MOCK_PLATES = [
 // Instrucciones del Coach BREVE (plan Gratuito): mismo contexto de números,
 // pero sin las reglas detalladas por objetivo y con una respuesta mínima
 // (menos tokens de entrada y, sobre todo, de salida, que es lo más caro).
-function buildBriefCoachPrompt(meal, user, ingredientList, dayBlock) {
+function buildBriefCoachPrompt(meal, user, ingredientList, dayBlock, safety) {
   return `Sos un coach nutricional, en español rioplatense, con tono cercano y motivador.
 No des diagnósticos médicos ni juzgues a la persona.
 
@@ -515,6 +533,8 @@ ${ingredientList}
 Totales: ${r0(meal.totalCalories)} kcal, ${r0(meal.totalProteinG)} g proteína, ${r0(meal.totalCarbsG)} g carbohidratos, ${r0(meal.totalFatG)} g grasas.
 Objetivo del usuario: ${GOAL_LABELS[user.goal] || 'sin definir'}.
 ${dayBlock}
+
+${safety}
 
 Devolvé:
 - summary: UNA sola frase corta (máx. 25 palabras) evaluando el plato para su objetivo y su día.
@@ -556,6 +576,11 @@ function buildMockCoachFeedback(meal, user, today = null) {
   }
   if (protein < 20) {
     tips.push('Este plato tiene poca proteína: sumá huevo, carne magra, lácteos o legumbres.');
+  }
+  // Derivación profesional: bajo peso con objetivo de bajar de peso.
+  const bmi = bmiOf(user);
+  if (user.goal === 'LOSE_WEIGHT' && bmi !== null && bmi < LOW_BMI) {
+    tips.unshift('Tu peso está por debajo del rango saludable: antes de seguir bajando, consultalo con un nutricionista.');
   }
   tips.push('Sumá verduras o legumbres para aportar fibra.');
 
