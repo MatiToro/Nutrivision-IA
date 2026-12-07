@@ -1,6 +1,7 @@
 const env = require('../config/env');
 const { calorieFloor, bmiOf, LOW_BMI } = require('./safety.service');
 const logger = require('../utils/logger');
+const { recordAiUsage } = require('./aiUsage.service');
 
 // ------------------------------------------------------------------
 // Integración REAL con la Gemini API (Google AI Studio).
@@ -83,7 +84,7 @@ class GeminiHttpError extends Error {
   }
 }
 
-async function callGenerateContent(model, body) {
+async function callGenerateContent(model, body, operation) {
   const response = await fetch(`${API_BASE}/models/${model}:generateContent`, {
     method: 'POST',
     headers: {
@@ -100,6 +101,9 @@ async function callGenerateContent(model, body) {
   if (!response.ok) {
     throw new GeminiHttpError(response.status, data?.error?.message || `HTTP ${response.status}`);
   }
+
+  // Tokens reales que cobró Google (entrada, salida y razonamiento).
+  recordAiUsage(operation, model, data);
 
   const candidate = data.candidates?.[0];
   if (!candidate) {
@@ -149,7 +153,7 @@ async function discoverFlashModel() {
 // Solo se pasa al siguiente modelo si el error es "modelo no existe" (404),
 // "sin cuota" (429) o "sobrecargado" (500/503). Errores de key inválida
 // (400/401/403) cortan enseguida porque ningún modelo los va a resolver.
-async function generateWithFallback(body) {
+async function generateWithFallback(body, operation = 'OTRA') {
   const tried = new Set();
   const queue = [resolvedModel, env.gemini.model, ...FALLBACK_MODELS].filter(Boolean);
   let discovered = false;
@@ -161,7 +165,7 @@ async function generateWithFallback(body) {
     tried.add(model);
 
     try {
-      const result = await callGenerateContent(model, body);
+      const result = await callGenerateContent(model, body, operation);
       if (resolvedModel !== model) {
         logger.info(`Gemini: usando el modelo "${model}".`);
         resolvedModel = model;
@@ -265,7 +269,7 @@ async function analyzeMealImage(imageBuffer, mimeType) {
         responseMimeType: 'application/json',
         responseSchema: ANALYSIS_SCHEMA,
       },
-    });
+    }, 'ANALISIS_FOTO');
   } catch (err) {
     logger.error(`Error llamando a Gemini Vision: ${err.message}`);
     const friendly = new Error(friendlyMessage(err));
@@ -419,7 +423,7 @@ Devolvé:
         responseMimeType: 'application/json',
         responseSchema: COACH_SCHEMA,
       },
-    });
+    }, brief ? 'COACH_BREVE' : 'COACH_COMPLETO');
     return {
       summary: String(parsed.summary || '').slice(0, 2000),
       tips: Array.isArray(parsed.tips) ? parsed.tips.map(String).slice(0, brief ? 1 : 5) : [],
@@ -478,7 +482,7 @@ cocción si corresponde (ej. "grilled chicken breast"), sin marcas ni cantidades
         responseMimeType: 'application/json',
         responseSchema: INGREDIENT_SCHEMA,
       },
-    });
+    }, 'INGREDIENTE');
   } catch (err) {
     logger.error(`Error recalculando ingrediente "${name}": ${err.message}`);
     const friendly = new Error(err.httpStatus === 429

@@ -184,7 +184,7 @@ Además:
     parsed = await generateWithFallback({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.7, responseMimeType: 'application/json', responseSchema: AI_RECIPES_SCHEMA },
-    });
+    }, 'RECETAS_LISTA');
   } catch (err) {
     throw friendlyAiError(err, 'generar recetas');
   }
@@ -227,7 +227,7 @@ ${INGREDIENT_RULES}`;
     parsed = await generateWithFallback({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: DETAIL_SCHEMA },
-    });
+    }, 'RECETA_DETALLE');
   } catch (err) {
     throw friendlyAiError(err, 'preparar la receta');
   }
@@ -273,7 +273,7 @@ ${JSON.stringify(input)}`;
     parsed = await generateWithFallback({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: TRANSLATION_SCHEMA },
-    });
+    }, 'RECETAS_TRADUCCION');
   } catch (err) {
     throw friendlyAiError(err, 'traducir las recetas de FatSecret');
   }
