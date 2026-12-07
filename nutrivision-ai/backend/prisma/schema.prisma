@@ -575,3 +575,20 @@ model MealComment {
 
   @@index([nutritionistId])
 }
+
+// Consumo real de tokens de cada llamada a Gemini (para medir el costo de la IA).
+// Sin relación con User: solo interesa el costo por operación.
+model AiUsage {
+  id             String   @id @default(uuid())
+  createdAt      DateTime @default(now())
+  operation      String // ANALISIS_FOTO, COACH_BREVE, COACH_COMPLETO, INGREDIENTE, RECETAS_LISTA, RECETA_DETALLE, RECETAS_TRADUCCION
+  model          String
+  modelVersion   String?
+  promptTokens   Int
+  outputTokens   Int
+  thoughtsTokens Int      @default(0)
+  totalTokens    Int
+  costUsd        Float?
+
+  @@index([createdAt])
+}
