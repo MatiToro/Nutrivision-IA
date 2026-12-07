@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:studio": "prisma studio",
     "crear-admin": "node scripts/crear-admin.js",
-    "pruebas": "node scripts/pruebas-api.js"
+    "pruebas": "node scripts/pruebas-api.js",
+    "uso-ia": "node scripts/uso-ia.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
